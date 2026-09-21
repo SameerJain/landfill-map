@@ -1,0 +1,19 @@
+{
+  "name": "land-area",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "@turf/area": "^7.4.0",
+    "@turf/difference": "^7.4.0",
+    "@turf/helpers": "^7.4.0",
+    "esbuild": "^0.28.2",
+    "maplibre-gl": "^6.10.0",
+    "pbf": "^5.1.2",
+    "polygon-clipping": "^0.15.7"
+  }
+}
