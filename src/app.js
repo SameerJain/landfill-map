@@ -1,10 +1,30 @@
 import * as maplibregl from 'maplibre-gl';
 import './style.css';
+import {countPopulation} from './population.js';
 
 const $=id=>document.getElementById(id);
 const empty={type:'FeatureCollection',features:[]};
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 let point=[-74.006,40.7128],worker,ready=false;
+let populationController,lastShape;
+async function updatePopulation(geometry){
+  populationController?.abort();
+  const controller=new AbortController();populationController=controller;
+  $('population-number').textContent='…';$('population-retry').hidden=true;
+  $('population-note').textContent='Counting people inside the red area…';
+  try{
+    const {total,resolution,year,source}=await countPopulation(geometry,controller.signal,text=>{if(!controller.signal.aborted)$('population-note').textContent=text;});
+    if(controller.signal.aborted)return;
+    $('population-number').textContent=total.toLocaleString();
+    $('population-note').textContent=`${source} ${year} estimate · ${resolution==='1km'?'1 km':'100 m'} grid`;
+  }catch(error){
+    if(controller.signal.aborted)return;
+    controller.abort();
+    $('population-number').textContent='Unavailable';
+    $('population-note').textContent=error.name==='TimeoutError'?'Population service took too long. Try again.':error.message==='Failed to fetch'?'Cannot reach WorldPop. Check your connection and retry.':error.message;
+    $('population-retry').hidden=false;
+  }
+}
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:[-73.99,40.728],zoom:10.6,minZoom:2,maxZoom:17,attributionControl:true});
 map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
 map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
@@ -20,14 +40,16 @@ function choose(p,name='Selected point'){
 function fill(){
   if(!ready)return;
   if(!$('area-form').reportValidity())return;
-  worker?.terminate();worker=new Worker('/worker.js');
+  populationController?.abort();lastShape=null;
+  $('population-number').textContent='—';$('population-note').textContent='Waiting for the land area…';$('population-retry').hidden=true;
+  worker?.terminate();worker=new Worker('/worker.js?v=smooth-edges');
   map.getSource('land-area').setData(empty);
   $('result-number').textContent='—';$('result-state').textContent='FILLING';
   $('fill').disabled=true;$('fill').textContent='Filling land…';status('Reading shorelines and nearby islands…');
   worker.onmessage=({data})=>{
     if(data.progress){status(data.progress);return;}
     $('fill').disabled=false;$('fill').innerHTML='Fill this area <span>↗</span>';
-    if(data.error){status(data.error,true);$('result-state').textContent='TRY AGAIN';return;}
+    if(data.error){status(data.error,true);$('result-state').textContent='TRY AGAIN';$('population-note').textContent='Fill a land area to count its population.';return;}
     const {result,actual}=data.done;
     map.getSource('land-area').setData(result);
     $('result-number').textContent=actual.toLocaleString(undefined,{minimumFractionDigits:actual<10?2:1,maximumFractionDigits:actual<10?2:1});
@@ -35,6 +57,7 @@ function fill(){
     const bounds=new maplibregl.LngLatBounds();
     result.geometry.coordinates.forEach(p=>p[0].forEach(c=>bounds.extend(c)));
     if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:15,duration:700});
+    lastShape=result.geometry;updatePopulation(lastShape);
   };
   worker.onerror=()=>{status('The fill could not finish. Try again or choose a smaller area.',true);$('fill').disabled=false;$('fill').textContent='Fill this area ↗';$('result-state').textContent='TRY AGAIN';};
   worker.postMessage({center:point,target:Number($('area').value)});
@@ -55,6 +78,7 @@ $('area').addEventListener('input',()=>{document.querySelectorAll('[data-area]')
 document.querySelectorAll('[data-area]').forEach(b=>b.addEventListener('click',()=>{$('area').value=b.dataset.area;$('area').dispatchEvent(new Event('input'));fill();}));
 $('nyc').addEventListener('click',()=>choose({lng:-74.006,lat:40.7128},'Lower Manhattan'));
 $('center').addEventListener('click',()=>choose(map.getCenter()));
+$('population-retry').addEventListener('click',()=>{if(lastShape)updatePopulation(lastShape);});
 if(document.modelContext?.registerTool){
   const lifecycle=new AbortController();
   try{Promise.resolve(document.modelContext.registerTool({

@@ -3,7 +3,7 @@ import {PbfReader as Pbf} from 'pbf';
 import clipping from 'polygon-clipping';
 import area from '@turf/area';
 
-const N = 180, SAMPLE = 3;
+const N = 360, SAMPLE = 2;
 const cache = new Map();
 let template;
 const rad = Math.PI / 180;
