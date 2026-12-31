@@ -43,12 +43,12 @@
             </div>
             <button type="button" id="nyc" title="Return to New York City">NYC</button>
           </div>
-          <button class="primary" id="fill" type="submit" disabled>Fill this area</button>
+          <button class="primary" id="fill" type="submit">Fill this area</button>
         </form>
         <section class="result" aria-live="polite">
           <h2 class="small-label">Land filled</h2>
           <div class="result-value"><span id="result-number">—</span> <span>km²</span></div>
-          <p id="status">Loading the map…</p>
+          <p id="status">Starting…</p>
           <div class="population">
             <h2 class="small-label">Estimated population</h2>
             <div id="population-number">—</div>
@@ -69,6 +69,7 @@
       </aside>
       <section class="map-wrap" aria-label="Interactive area map">
         <div id="map"></div>
+        <p id="map-message" role="status">Loading the map…</p>
         <div class="map-prompt">Click anywhere to move your starting point</div>
         <button type="button" id="center" class="center-button" title="Fill from the center of the map">Use map center</button>
         <div class="map-key">

@@ -16,23 +16,13 @@ const presets = document.querySelectorAll('[data-area]');
 
 let point = NEW_YORK;
 let worker;
-let filled = 0;
+let shape;
+let map;
 let mapReady = false;
-
-const map = new Map({
-  container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/positron',
-  center: [-73.99, 40.728],
-  zoom: 10.6,
-  minZoom: 2,
-  maxZoom: 17,
-});
-map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 const pin = document.createElement('div');
 pin.className = 'pin';
-const marker = new Marker({ element: pin, draggable: true }).setLngLat(point).addTo(map);
+const marker = new Marker({ element: pin, draggable: true }).setLngLat(point);
 
 function setStatus(text, failed = false) {
   $('status').textContent = text;
@@ -71,11 +61,15 @@ function markPreset() {
   }
 }
 
-function draw(polygons, outline) {
-  map.getSource('land').setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: polygons } });
-  map.getSource('edge').setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: outline } });
+// the fill doesn't need the map, so whichever is ready last draws the shape
+function draw() {
+  if (!mapReady) return;
+  const feature = (type, coordinates) => ({ type: 'Feature', properties: {}, geometry: { type, coordinates } });
+  map.getSource('land').setData(shape ? feature('MultiPolygon', shape.polygons) : EMPTY);
+  map.getSource('edge').setData(shape ? feature('MultiLineString', shape.outline) : EMPTY);
+  if (!shape) return;
   const bounds = new LngLatBounds();
-  for (const [outer] of polygons) for (const corner of outer) bounds.extend(corner);
+  for (const [outer] of shape.polygons) for (const corner of outer) bounds.extend(corner);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   map.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: still ? 0 : 700 });
 }
@@ -90,27 +84,27 @@ function onResult({ data }) {
   if (data.error) return fillFailed(data.error);
   if (data.peopleError) return setPopulation('Unavailable', data.peopleError, true);
   if (data.people !== undefined) {
-    const rough = filled < ROUGH_BELOW ? ' Rough at this size.' : '';
+    const rough = shape.area < ROUGH_BELOW ? ' Rough at this size.' : '';
     return setPopulation(Math.round(data.people).toLocaleString(), `WorldPop 2026 estimate.${rough}`);
   }
-  filled = data.area;
+  shape = data;
   setBusy(false);
-  const digits = filled < 10 ? 2 : 1;
-  $('result-number').textContent = filled.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const digits = shape.area < 10 ? 2 : 1;
+  $('result-number').textContent = shape.area.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   setStatus('Rivers, lakes and sea left out.');
   setPopulation('…', 'Counting people inside the red area…');
-  draw(data.polygons, data.outline);
+  draw();
 }
 
 function startFill() {
-  if (!mapReady || !$('area-form').reportValidity()) return;
+  if (!$('area-form').reportValidity()) return;
   // a new worker each time is the only way to stop one that's mid calculation
   worker?.terminate();
   worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = onResult;
   worker.onerror = () => fillFailed('The fill could not finish. Try again or choose a smaller area.');
-  map.getSource('land').setData(EMPTY);
-  map.getSource('edge').setData(EMPTY);
+  shape = undefined;
+  draw();
   $('result-number').textContent = '—';
   setPopulation('—', 'Waiting for the land area…');
   setBusy(true);
@@ -118,7 +112,41 @@ function startFill() {
   worker.postMessage({ center: [point.lng, point.lat], area: Number(areaInput.value) });
 }
 
-map.on('load', () => {
+function mapFailed(message) {
+  $('map-message').textContent = message;
+  $('map-message').hidden = false;
+}
+
+function startMap() {
+  try {
+    map = new Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      center: [-73.99, 40.728],
+      zoom: 10.6,
+      minZoom: 2,
+      maxZoom: 17,
+    });
+  } catch (error) {
+    // no WebGL2, which is usually a setting
+    console.error(error);
+    document.querySelector('.map-wrap').classList.add('no-map');
+    return mapFailed('This browser can’t draw the map, usually because graphics acceleration is off. Turn it on in the browser’s system settings and restart the browser. The numbers still work.');
+  }
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+  marker.addTo(map);
+  map.on('style.load', addLayers);
+  map.on('error', () => {
+    if (!mapReady) mapFailed('The map could not load. Check your connection, or any ad blocker, and reload.');
+  });
+  map.on('click', (event) => moveTo(event.lngLat));
+  marker.on('dragend', () => moveTo(marker.getLngLat()));
+}
+
+function addLayers() {
+  // the map reloads its style after the graphics card resets, with these layers already back
+  if (map.getSource('land')) return draw();
   const { layers } = map.getStyle();
   for (const layer of layers)
     if (layer.type === 'fill' && layer['source-layer'] === 'water') map.setPaintProperty(layer.id, 'fill-color', '#bfd9e5');
@@ -129,13 +157,9 @@ map.on('load', () => {
   map.addLayer({ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#dc3042', 'fill-opacity': 0.42, 'fill-antialias': false } }, labels);
   map.addLayer({ id: 'edge', type: 'line', source: 'edge', paint: { 'line-color': '#c72538', 'line-width': 1.2, 'line-opacity': 0.75 } }, labels);
   mapReady = true;
-  startFill();
-});
-map.on('error', () => {
-  if (!mapReady) setStatus('The map could not load. Check your connection and reload.', true);
-});
-map.on('click', (event) => moveTo(event.lngLat));
-marker.on('dragend', () => moveTo(marker.getLngLat()));
+  $('map-message').hidden = true;
+  draw();
+}
 
 $('area-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -148,12 +172,14 @@ for (const button of presets)
     startFill();
   });
 $('nyc').addEventListener('click', () => moveTo(NEW_YORK, 'Lower Manhattan'));
-$('center').addEventListener('click', () => moveTo(map.getCenter()));
+$('center').addEventListener('click', () => map && moveTo(map.getCenter()));
 $('population-retry').addEventListener('click', () => {
   setPopulation('…', 'Counting people inside the red area…');
   worker.postMessage({});
 });
 markPreset();
+startMap();
+startFill();
 
 // lets a browser's AI helper run a fill, where the browser supports it
 document.modelContext?.registerTool?.({
@@ -171,7 +197,6 @@ document.modelContext?.registerTool?.({
     additionalProperties: false,
   },
   execute({ longitude, latitude, areaKm2 }) {
-    if (!mapReady) throw Error('The map is still loading.');
     if (!(Math.abs(longitude) <= 180 && Math.abs(latitude) <= 85 && areaKm2 >= 0.1 && areaKm2 <= 1_000_000))
       throw Error('Invalid coordinates or area.');
     setArea(areaKm2);
