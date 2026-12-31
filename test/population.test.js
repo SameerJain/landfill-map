@@ -39,12 +39,12 @@ test('columns wrap at the date line', async () => {
 });
 
 test('islands with a known population come out close', async () => {
-  // rounded official figures: Statistics Iceland, US Census Bureau, Australian Bureau of Statistics
-  const islands = { iceland: [-25, 63, -13, 67, 390_000], hawaii: [-161, 18.5, -154, 23, 1_440_000], tasmania: [144, -44, 149, -40.4, 575_000] };
+  // Statistics Iceland January 2026, US Census Bureau July 2025, Australian Bureau of Statistics March 2026 (rounded)
+  const islands = { iceland: [-25, 63, -13, 67, 394_324], hawaii: [-161, 18.5, -154, 23, 1_432_820], tasmania: [144, -44, 149, -40.4, 580_000] };
   for (const [name, [west, south, east, north, expected]] of Object.entries(islands)) {
     const box = rectangle(west, south, east, north);
     const people = await countPeople([box], [box], world);
-    assert.ok(Math.abs(people / expected - 1) < 0.05, `${name}: ${people}`);
+    assert.ok(Math.abs(people / expected - 1) < 0.03, `${name}: ${people}`);
   }
 });
 
