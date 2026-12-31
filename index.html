@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Landfill | See square kilometers on land</title>
+    <meta
+      name="description"
+      content="Click a point and see an area in square kilometers as a circle of land, with the water cut out and the people inside counted."
+    />
+    <link rel="icon" href="/icon.svg" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/" aria-label="Landfill home"><img src="/icon.svg" alt="" width="34" height="34" />landfill</a>
+      <span class="header-note">A sense of scale.</span>
+    </header>
+    <main>
+      <aside>
+        <div class="intro">
+          <h1>How much land is that?</h1>
+          <p>Pick a point. Set an area. Watch it fill the land.</p>
+        </div>
+        <form id="area-form">
+          <label for="area">Land area</label>
+          <div class="area-field">
+            <input id="area" type="number" value="100" min="0.1" max="1000000" step="any" required inputmode="decimal" aria-describedby="area-hint" />
+            <span>km²</span>
+          </div>
+          <div class="presets" role="group" aria-label="Example areas">
+            <button type="button" data-area="1">1 km²</button>
+            <button type="button" data-area="10">10 km²</button>
+            <button type="button" data-area="100">100 km²</button>
+            <button type="button" data-area="1000">1,000 km²</button>
+          </div>
+          <p id="area-hint" class="hint">0.1 to 1,000,000 km²</p>
+          <div class="location">
+            <span class="location-dot"></span>
+            <div>
+              <span class="small-label">Starting point</span>
+              <strong id="place">Lower Manhattan</strong>
+              <span id="coordinates">40.713° N, 74.006° W</span>
+            </div>
+            <button type="button" id="nyc" title="Return to New York City">NYC</button>
+          </div>
+          <button class="primary" id="fill" type="submit" disabled>Fill this area</button>
+        </form>
+        <section class="result" aria-live="polite">
+          <h2 class="small-label">Land filled</h2>
+          <div class="result-value"><span id="result-number">—</span> <span>km²</span></div>
+          <p id="status">Loading the map…</p>
+          <div class="population">
+            <h2 class="small-label">Estimated population</h2>
+            <div id="population-number">—</div>
+            <p id="population-note">Waiting for the land area…</p>
+            <button id="population-retry" type="button" hidden>Retry population count</button>
+          </div>
+        </section>
+        <details>
+          <summary>How does the fill work?</summary>
+          <p>A circle grows from your point until the land inside it adds up to your area. Sea, lakes and rivers are cut out and never count.</p>
+          <p>It isn’t a city boundary or a travel zone. Coastline detail depends on the map data, so bigger areas have simpler shorelines.</p>
+          <p>
+            The population is
+            <a href="https://hub.worldpop.org/geodata/summary?id=80032" target="_blank" rel="noopener">WorldPop’s 2026 estimate</a>
+            on a 1 km grid, adjusted to United Nations country totals. It’s a model, not a headcount, and it’s roughest for small areas.
+          </p>
+        </details>
+      </aside>
+      <section class="map-wrap" aria-label="Interactive area map">
+        <div id="map"></div>
+        <div class="map-prompt">Click anywhere to move your starting point</div>
+        <button type="button" id="center" class="center-button" title="Fill from the center of the map">Use map center</button>
+        <div class="map-key">
+          <span><i class="red-key"></i>Your land area</span>
+          <span><i class="blue-key"></i>Water excluded</span>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

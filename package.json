@@ -1,19 +1,27 @@
 {
-  "name": "land-area",
+  "name": "landfill-map",
   "version": "1.0.0",
   "private": true,
+  "description": "Pick a point and an area, and see that much land as a circle on the map, with the people who live there.",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "node build.mjs"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "geotiff": "^3.0.5",
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",
-    "@turf/area": "^7.4.0",
-    "@turf/difference": "^7.4.0",
-    "@turf/helpers": "^7.4.0",
-    "esbuild": "^0.28.2",
-    "maplibre-gl": "^6.10.0",
-    "pbf": "^5.1.2",
+    "maplibre-gl": "^6.23.1",
+    "pbf": "^5.2.1",
     "polygon-clipping": "^0.15.7"
   }
 }
